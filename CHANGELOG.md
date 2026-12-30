@@ -6,6 +6,8 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 
 ## Unreleased
 
+- `Fixed` _What's new_ has space between its entries, so it is clear where each one starts by @schlatter in #278
+
 ## 0.43.0 — 2026-12-30
 
 ### Highlights
