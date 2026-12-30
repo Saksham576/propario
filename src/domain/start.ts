@@ -7,7 +7,8 @@
 import type { Decimal } from './values.ts'
 import type { ConditionOp, Product, Project, PropertyDef, Requirement } from '../db/types'
 import type { DraftCondition } from '../import/excel'
-import { fieldFromRequirement, isBrandName, norm, splitUnit } from '../import/normalize'
+import { bracketUnit, fieldFromRequirement, fieldUnit, isBrandName, isUnit, nameTokens, norm, splitUnit, unitWord, wordAfterNumber } from '../import/normalize'
+import { inUnit } from './page-import'
 
 export interface StartSteps {
   /** The goal is written down. */
@@ -95,8 +96,9 @@ const PRICE = /^(preis|price|budget|kosten|cost|gesamtpreis|max preis)$/
  * The automatic check for a requirement, from its rule ("Traglast (kg) >= 2", as an AI or the
  * Excel export writes it) or, without one, from its words ("Breite max. 60 cm"). A field of the
  * comparison is used when its name (with or without unit) matches; a number limit without such a
- * field asks for a new number field. Null: checked by hand. `unit` is the suggestion's unit for
- * a number typed without one.
+ * field asks for a new number field. The limit is converted into the field's unit. Null: checked
+ * by hand, also when the units do not belong together. `unit` is the suggestion's unit for a
+ * number typed without one.
  */
 export function planRule(label: string, condition: DraftCondition | null, properties: PropertyDef[], unit = '', decimal: Decimal = '.'): PlannedRule | null {
   const find = (name: string) => {
@@ -106,16 +108,43 @@ export function planRule(label: string, condition: DraftCondition | null, proper
   if (condition) {
     if (condition.propertyName === null || PRICE.test(norm(condition.propertyName.replace(/\([^)]*\)/g, ''))))
       return condition.op === 'contains' ? null : { target: { kind: 'price' }, op: condition.op, value: condition.value }
+    if (typeof condition.value === 'number') {
+      const name = condition.propertyName
+      const fields = properties.filter((p) => norm(p.name) === norm(name) || (p.type === 'number' && nameOnly(p.name) === nameOnly(name)))
+      if (fields.length) return limitFor(fields, condition.op, condition.value, condition.unit || bracketUnit(name).unit)
+    }
     const prop = find(condition.propertyName)
     if (prop) return { target: { kind: 'field', id: prop.id }, op: condition.op, value: condition.value }
     if (isBrandName(condition.propertyName)) return { target: { kind: 'brand' }, op: condition.op, value: condition.value }
     if (typeof condition.value !== 'number') return null
     const split = splitUnit(condition.propertyName)
-    return { target: { kind: 'newField', name: split.name || condition.propertyName, unit: split.unit }, op: condition.op, value: condition.value }
+    const unit = [condition.unit ?? '', unitWord(condition.unit ?? '')].find(isUnit) ?? ''
+    return {
+      target: { kind: 'newField', name: split.name || condition.propertyName, unit: split.unit || unit },
+      op: condition.op,
+      value: condition.value,
+    }
   }
   const rule = ruleFromText(label, unit, decimal)
   if (!rule) return null
   if (PRICE.test(norm(rule.name))) return { target: { kind: 'price' }, op: rule.op, value: rule.value }
-  const prop = properties.find((p) => p.type === 'number' && norm(p.name) === norm(rule.name))
-  return { target: prop ? { kind: 'field', id: prop.id } : { kind: 'newField', name: rule.name, unit: rule.unit }, op: rule.op, value: rule.value }
+  // All its words first: the field may be called "Akku Stunden".
+  const called = (name: string) => properties.filter((p) => p.type === 'number' && nameOnly(p.name) === name)
+  const whole = called(nameTokens(label).join(' '))
+  const fields = whole.length ? whole : called(norm(rule.name))
+  if (fields.length) return limitFor(fields, rule.op, rule.value, wordAfterNumber(label) || rule.unit)
+  return { target: { kind: 'newField', name: rule.name, unit: rule.unit }, op: rule.op, value: rule.value }
+}
+
+/** The name without the unit in brackets: "Tiefe (mm)" is the field Tiefe. */
+const nameOnly = (name: string) => norm(bracketUnit(name).name)
+
+/** The rule for a limit with its unit, on the one of these fields of the same name whose unit fits best; null when none fits. */
+function limitFor(fields: PropertyDef[], op: ConditionOp, n: number, unit: string): PlannedRule | null {
+  const rank = (p: PropertyDef) => (unitWord(fieldUnit(p)) === unitWord(unit) ? 0 : fieldUnit(p) ? 1 : 2)
+  for (const p of unit ? [...fields].sort((a, b) => rank(a) - rank(b)) : fields) {
+    const value = inUnit(n, unit, fieldUnit(p))
+    if (value !== null) return { target: { kind: 'field', id: p.id }, op, value }
+  }
+  return null
 }

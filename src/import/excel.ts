@@ -21,8 +21,23 @@ import {
   toCents,
   AMOUNT,
 } from '../domain/values'
+import { inUnit } from '../domain/page-import'
 import { normalizeGtin } from '../shared/product-facts.ts'
-import { isBrandName, GTE, isUnit, LTE, nameTokens, norm, splitUnit, suggestCategory } from './normalize'
+import {
+  askedTokens,
+  bracketUnit,
+  fieldUnit,
+  isBrandName,
+  GTE,
+  isUnit,
+  limitText,
+  LTE,
+  nameTokens,
+  norm,
+  splitUnit,
+  suggestCategory,
+  wordAfterNumber,
+} from './normalize'
 import { priorityFor, productTargetFor, reqTargetFor, sectionKind, SINGLE_TARGETS, type FieldTarget, type ReqTarget } from './synonyms'
 
 // ---------- grid ----------
@@ -103,6 +118,8 @@ export interface DraftCondition {
   propertyName: string | null
   op: ConditionOp
   value: number | string
+  /** The unit written after the number ("Tiefe ≤ 35 cm"); most rules have it in the field's name. */
+  unit?: string
 }
 
 export interface DraftRequirement {
@@ -641,7 +658,8 @@ export function parseRuleText(rule: string): DraftCondition | null {
     return { propertyName: name, op: bool === (m[2] === '=') ? 'isTrue' : 'isFalse', value: '' }
   }
   const n = parseNumber(m[3], isPrice ? 'money' : activeDecimal())
-  return { propertyName: isPrice ? null : name, op: ops[m[2]], value: n ?? m[3].trim() }
+  const unit = n === null || isPrice ? '' : wordAfterNumber(m[3])
+  return { propertyName: isPrice ? null : name, op: ops[m[2]], value: n ?? m[3].trim(), ...(unit ? { unit } : {}) }
 }
 
 interface Trailing {
@@ -744,7 +762,6 @@ function requirementFromRow(texts: string[], category: string): DraftRequirement
  */
 export function guessCondition(req: DraftRequirement, columns: ColumnMapping[]): DraftCondition | null {
   if (req.priority === 'info') return null
-  const text = `${req.label} ${req.description}`
   const op: ConditionOp | null = LTE.test(req.label)
     ? 'lte'
     : GTE.test(req.label)
@@ -755,7 +772,7 @@ export function guessCondition(req: DraftRequirement, columns: ColumnMapping[]):
           ? 'gte'
           : null
   if (!op) return null
-  const amount = text.match(AMOUNT)
+  const amount = limitText(req.label, req.description).match(AMOUNT)
   if (!amount) return null
   const value = parseNumber(amount[0], activeDecimal())
   if (value === null) return null
@@ -768,13 +785,20 @@ export function guessCondition(req: DraftRequirement, columns: ColumnMapping[]):
     return price === null ? null : { propertyName: null, op, value: price }
   }
 
-  const candidates = columns
-    .filter((c) => c.target === 'property' && c.propertyType === 'number')
-    .map((c) => ({ c, pt: nameTokens(c.propertyName) }))
-    .filter(({ pt }) => tokens.every((t) => pt.includes(t)))
-    .sort((a, b) => a.pt.length - b.pt.length)
+  const matching = (words: string[]) =>
+    columns
+      .filter((c) => c.target === 'property' && c.propertyType === 'number')
+      .map((c) => ({ c, pt: nameTokens(c.propertyName) }))
+      .filter(({ pt }) => words.every((t) => pt.includes(t)))
+      .sort((a, b) => a.pt.length - b.pt.length)
+  const whole = matching(tokens)
+  // Without the unit's word only a column of just that name: "Akku mindestens 500 Watt" is not about Akku Stunden.
+  const asked = askedTokens(req.label)
+  const candidates = whole.length ? whole : matching(asked).filter(({ pt }) => pt.length === asked.length)
   if (!candidates.length) return null
-  return { propertyName: candidates[0].c.propertyName, op, value }
+  // Converted when it is saved (resolveCondition): until then the column's unit can still be corrected.
+  const unit = wordAfterNumber(limitText(req.label, req.description))
+  return { propertyName: candidates[0].c.propertyName, op, value, ...(unit ? { unit } : {}) }
 }
 
 // ---------- commit ----------
@@ -867,7 +891,14 @@ function addRequirements(bundle: ProjectBundle, drafts: DraftRequirement[]) {
   }
 }
 
-function resolveCondition(c: DraftCondition | null, props: PropertyDef[]): Condition | null {
+/** Whether a requirement's rule will check these columns; if not, it is checked by hand. */
+export const ruleHolds = (c: DraftCondition, columns: ColumnMapping[]) =>
+  resolveCondition(
+    c,
+    columns.filter((x) => x.target === 'property').map((x) => ({ id: x.header, name: x.propertyName.trim() || x.header, unit: x.unit })),
+  ) !== null
+
+function resolveCondition(c: DraftCondition | null, props: Pick<PropertyDef, 'id' | 'name' | 'unit'>[]): Condition | null {
   if (!c) return null
   if (c.propertyName === null) return { target: { kind: 'price' }, op: c.op, value: c.value }
   const wanted = norm(c.propertyName)
@@ -875,6 +906,9 @@ function resolveCondition(c: DraftCondition | null, props: PropertyDef[]): Condi
     props.find((p) => norm(p.name) === wanted) ??
     props.find((p) => norm(`${p.name} (${p.unit})`) === wanted) ??
     props.find((p) => norm(`${p.name} ${p.unit}`) === wanted)
-  if (prop) return { target: { kind: 'property', propertyId: prop.id }, op: c.op, value: c.value }
+  if (prop) {
+    const value = typeof c.value === 'number' ? inUnit(c.value, c.unit || bracketUnit(c.propertyName).unit, fieldUnit(prop)) : c.value
+    return value === null ? null : { target: { kind: 'property', propertyId: prop.id }, op: c.op, value }
+  }
   return isBrandName(c.propertyName) ? { target: { kind: 'brand' }, op: c.op, value: c.value } : null
 }

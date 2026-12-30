@@ -13,7 +13,7 @@
  *   the shop rather than the product (shipping, payment, manufacturer address, notes).
  */
 import type { Product, PropertyDef, PropertyValue } from '../db/types'
-import { norm, splitUnit } from '../import/normalize.ts'
+import { norm, splitUnit, unitWord } from '../import/normalize.ts'
 import type { ProductFacts, Spec } from '../shared/product-facts.ts'
 import { isLego, legoField, legoUnit, setNumber } from './lego.ts'
 import { bestOffer } from './offers.ts'
@@ -85,14 +85,15 @@ const MASS: Record<string, number> = { g: 0.001, kg: 1 }
 
 /** Converts between mm/cm/m or g/kg; null when the units do not belong together. */
 export function convert(n: number, from: string, to: string): number | null {
-  const f = from.toLowerCase()
-  const t = to.toLowerCase()
+  const f = unitWord(from)
+  const t = unitWord(to)
   if (f === t) return n
-  const table = f in LENGTH && t in LENGTH ? LENGTH : f in MASS && t in MASS ? MASS : null
-  return table ? Math.round(((n * table[f]) / table[t]) * 1000) / 1000 : null
+  const table = [LENGTH, MASS].find((x) => Object.hasOwn(x, f) && Object.hasOwn(x, t))
+  return table ? Math.round(((n * table[f]) / table[t]) * 1e6) / 1e6 : null
 }
 
-const UNIT_WORDS: Record<string, string> = { millimeter: 'mm', zentimeter: 'cm', centimeter: 'cm', meter: 'm', gramm: 'g', kilogramm: 'kg', kilogram: 'kg' }
+/** A number in the unit of its field. Where one of the two names no unit, nothing says they differ; null as in `convert`. */
+export const inUnit = (n: number, from: string, to: string) => (from && to ? convert(n, from, to) : n)
 
 /**
  * "60,5 cm", "ca. 51 kg", "Gesamtgewicht ca. 51 kg" → the number at the end with its unit; the
@@ -104,7 +105,7 @@ function quantity(spec: Spec, decimal: Decimal): { n: number; unit: string } | n
   if (!m) return null
   const n = parseNumber(m[1], spec.exact ? '.' : decimal)
   const unit = (spec.unit || m[2] || splitUnit(spec.name).unit || '').toLowerCase()
-  return n === null ? null : { n, unit: UNIT_WORDS[unit] ?? unit }
+  return n === null ? null : { n, unit: unitWord(unit) }
 }
 
 const LETTER: Record<string, Dimension> = { b: 'width', w: 'width', h: 'height', t: 'depth', d: 'depth' }

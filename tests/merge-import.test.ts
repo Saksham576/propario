@@ -121,6 +121,41 @@ describe('merging a table into a comparison', () => {
   })
 })
 
+describe('units of a column', () => {
+  const planUnit = (header: string, cell: string) => planOf(`| Modell | ${header} |\n|---|---|\n| Arvika | ${cell} |\n| Neu | ${cell} |`)!
+  it('converts into the field, and leaves out a column whose unit does not belong to it', () => {
+    expect(planUnit('Breite (mm)', '950').items.map((i) => i.incoming.values)).toEqual([{ [width.id]: 95 }, { [width.id]: 95 }])
+    for (const [header, cell] of [
+      ['Breite (kg)', '95'],
+      ['Breite (Zoll)', '95'],
+      ['Breite', '95 kg'],
+    ]) {
+      const plan = planUnit(header, cell)
+      expect(plan.columns[1]).toEqual({ header, kind: 'ignore', target: '' })
+      expect(plan.items.map((i) => [i.kind, i.incoming.values])).toEqual([
+        ['same', {}],
+        ['new', {}],
+      ])
+    }
+  })
+})
+
+describe('units in the name of a field', () => {
+  it('a name that ends like a unit has none, and a unit in brackets counts', () => {
+    const read = (name: string, unit: string, header: string, cell: string) => {
+      const field = makeProperty('p', { name, type: 'number', unit })
+      return planMerge(textToGrids(`| Modell | ${header} |\n|---|---|\n| Neu | ${cell} |`), [], [field])!.items[0].incoming.values[field.id]
+    }
+    expect(read('Höhe min', 'cm', 'Höhe min', '95')).toBe(95)
+    expect(read('Höhe min', 'm', 'Höhe min', '95')).toBe(95)
+    expect(read('Größe L', 'cm', 'Größe L', '95')).toBe(95)
+    expect(read('Breite (mm)', '', 'Breite (cm)', '95')).toBe(950)
+    expect(read('Leistung', 'Watt', 'Leistung (W)', '95')).toBe(95)
+    expect(read('Laufzeit', 'Stunden', 'Laufzeit (h)', '95')).toBe(95)
+    expect(read('Versand', '€', 'Versand (EUR)', '95')).toBe(95)
+  })
+})
+
 describe('applying a merge', () => {
   beforeEach(async () => {
     await testServer().person('Ada', true).use()
