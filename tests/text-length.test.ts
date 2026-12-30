@@ -29,8 +29,6 @@ const KNOWN_LONG = new Set([
   'filter.helpSyntax',
   'firstSteps.goalPlaceholder',
   'home.deleteText',
-  'importer.intro',
-  'merge.intro',
   'pageUpdate.duplicateText',
 ])
 
