@@ -664,7 +664,8 @@ svg.glyph {
 }
 .prio {
   display: inline-block;
-  min-width: 74px;
+  white-space: nowrap;
+  min-width: 109px;
   padding: 1px 8px;
   border-radius: 4px;
   font-size: 12px;
@@ -675,15 +676,62 @@ svg.glyph {
   color: var(--ink-2);
   text-align: center;
 }
-.prio[data-p='must'],
-.prio[data-p='exclusion'] {
+.prio[data-p='must'] {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--bg);
 }
-.prio[data-p='info'] {
+.prio[data-p='note'] {
   border-style: dashed;
   color: var(--muted);
+}
+
+/* A requirement about what is unwanted: the mark belongs to its priority, not to a check's colour. */
+.prio-tag {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.prio-not {
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* German's two words are short. */
+:lang(de) .prio {
+  min-width: 77px;
+}
+/* In a narrow table the words stay readable; the table scrolls. */
+td .prio-choice .select {
+  min-width: 128px;
+}
+/* The mark in front, so that the tags of a list stand in one column. */
+.req-check .prio-tag {
+  flex-direction: row-reverse;
+  gap: 8px;
+}
+.rowhead .prio-tag {
+  margin-right: 8px;
+}
+.rowhead .prio {
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  /* The name on a line of its own, instead of wrapping back under its tag. */
+  .rowhead .prio-tag {
+    display: flex;
+    margin: 0 0 2px;
+  }
+}
+.prio-choice {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.prio-choice .prio-not {
+  padding: 0 12px 4px;
 }
 
 /* check marks */
@@ -3989,7 +4037,7 @@ main.project-page {
 table.grid.req-table {
   width: 100%;
   /* The fixed columns plus room for the details; narrower screens scroll sideways. */
-  min-width: 1180px;
+  min-width: 1204px;
 }
 /* Fields have fewer columns: 620 px fixed plus room for what the type needs. */
 table.grid.fields-table {
@@ -4133,11 +4181,10 @@ textarea.cell-input:focus {
   padding: 0 4px;
 }
 /* Priority colours, as in the requirement tags. */
-.cell-select.prio-must,
-.cell-select.prio-exclusion {
+.cell-select.prio-must {
   font-weight: 700;
 }
-.cell-select.prio-info {
+.cell-select.prio-note {
   color: var(--muted);
 }
 

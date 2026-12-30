@@ -152,11 +152,48 @@ export function reqTargetFor(header: string): ReqTarget | null {
 
 const PRIORITY_WORDS: [Priority, string[]][] = [
   ['must', ['muss', 'must', 'must have', 'muss kriterium', 'musskriterium', 'pflicht', 'zwingend', 'required']],
-  ['important', ['wichtig', 'important', 'should', 'should have', 'soll', 'sollte']],
-  ['wish', ['wunsch', 'wish', 'nice to have', 'kann', 'could', 'wünschenswert']],
-  ['bonus', ['bonus', 'option', 'plus', 'extra']],
-  ['exclusion', ['ausschluss', 'ausschlusskriterium', 'exclusion', 'no go', 'nogo', 'ko', 'k o', 'knock out', 'darf nicht']],
-  ['avoid', ['vermeiden', 'eher nicht', 'avoid', 'lieber nicht', 'negativ']],
+  // Degrees of a wish all count the same ("Nice to have").
+  [
+    'wish',
+    [
+      'wunsch',
+      'wish',
+      'nice to have',
+      'kann',
+      'could',
+      'wünschenswert',
+      'wäre schön',
+      'wichtig',
+      'important',
+      'should',
+      'should have',
+      'soll',
+      'sollte',
+      'bonus',
+      'option',
+      'plus',
+      'extra',
+    ],
+  ],
+  [
+    'exclusion',
+    [
+      'ausschluss',
+      'ausschlusskriterium',
+      'exclusion',
+      'no go',
+      'nogo',
+      'ko',
+      'k o',
+      'knock out',
+      'darf nicht',
+      'must not',
+      'must not have',
+      'must have must not',
+      'muss darf nicht',
+    ],
+  ],
+  ['avoid', ['vermeiden', 'eher nicht', 'avoid', 'lieber nicht', 'better not', 'nice to have better not', 'wunsch lieber nicht', 'negativ']],
   ['info', ['info', 'information', 'offen', 'open', 'positiv', 'positive', 'favorit', 'favorite', 'referenz', 'reference', 'hinweis', 'notiz', 'note']],
 ]
 

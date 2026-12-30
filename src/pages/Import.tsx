@@ -6,7 +6,7 @@ import { db } from '../db/db'
 import { ImageError, loadImages, missingImages, type ImageErrorCode } from '../images'
 import { insertBundle, uniqueProjectName } from '../db/repo'
 import { parseBackup, RestoreError, restoreMerge } from '../db/backup'
-import { PRIORITIES, PROPERTY_TYPES, type Priority, type PropertyType } from '../db/types'
+import { PROPERTY_TYPES, type PropertyType } from '../db/types'
 import { opText } from '../domain/requirements'
 import {
   analyzeGrids,
@@ -25,6 +25,7 @@ import { FIELD_TARGETS, type FieldTarget, type ReqTarget } from '../import/synon
 import { useSettings } from '../hooks'
 import { useI18n } from '../i18n'
 import { InfoTip } from '../ui/InfoTip'
+import { PrioritySelect } from '../ui/Marks'
 import { Glyph } from '../ui/Glyph'
 import { Field } from '../ui/inputs'
 import { useToast } from '../ui/Dialog'
@@ -595,27 +596,19 @@ function SheetEditor({
                       />
                     </td>
                     <td style={{ width: 140 }}>
-                      <select
+                      <PrioritySelect
                         className="select"
                         value={r.priority}
-                        aria-label={m.field.priority}
-                        onChange={(e) =>
-                          patchSheet({ requirements: sheet.requirements.map((x, j) => (j === i ? { ...x, priority: e.target.value as Priority } : x)) })
-                        }
-                      >
-                        {PRIORITIES.map((p) => (
-                          <option key={p} value={p}>
-                            {m.priority[p]}
-                          </option>
-                        ))}
-                      </select>
+                        label={m.field.priority}
+                        onChange={(priority) => patchSheet({ requirements: sheet.requirements.map((x, j) => (j === i ? { ...x, priority } : x)) })}
+                      />
                     </td>
                     <td>
                       {r.category && <span className="muted">{r.category} · </span>}
                       <b>{r.label}</b>
                       {r.description && <div className="muted small">{r.description}</div>}
                     </td>
-                    <td className="small" style={{ whiteSpace: 'nowrap' }}>
+                    <td className="small">
                       {r.condition && (
                         <span className={ruleHolds(r.condition, ruleColumns) ? 'pill pass' : 'muted'}>
                           {r.condition.propertyName ?? m.field.price} {opText(r.condition.op, m)}{' '}
