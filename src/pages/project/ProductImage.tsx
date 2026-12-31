@@ -341,11 +341,9 @@ export function ProductImage({
           </div>
         ) : ask ? (
           <PageStep href={link} refused={page === 'refused'} onSetup={() => setSetup(true)} onBrickset={onBrickset} />
-        ) : (
-          canEdit ? (
-            <span className="pimg-hint">{m.image.dropHint}</span>
-          ) : null
-        )}
+        ) : canEdit ? (
+          <span className="pimg-hint">{m.image.dropHint}</span>
+        ) : null}
         {/* With a mouse: quiet arrows at the edges; a finger swipes, the keyboard uses ← →. */}
         {pictures.length > 1 && (
           <>
